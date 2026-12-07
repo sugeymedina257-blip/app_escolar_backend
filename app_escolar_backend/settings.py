@@ -1,14 +1,20 @@
 import os
+from pathlib import Path
 import dj_database_url
+from dotenv import load_dotenv
 
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+load_dotenv()
 
-# 1. Clave secreta y DEBUG desde variables de entorno
-SECRET_KEY = os.getenv('DJANGO_SECRET_KEY', 'clave-local-solo-desarrollo-cambiar-en-render')
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+SECRET_KEY = os.getenv('DJANGO_SECRET_KEY', 'django-insecure-clave-local-desarrollo-12345')
+
 DEBUG = os.getenv('DEBUG', 'True') == 'True'
 
-# 2. Hosts permitidos (local + Render)
-ALLOWED_HOSTS = os.getenv('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
+ALLOWED_HOSTS = ['localhost', '127.0.0.1', '.onrender.com']
+extra_hosts = os.getenv('ALLOWED_HOSTS', '')
+if extra_hosts:
+    ALLOWED_HOSTS.extend([h.strip() for h in extra_hosts.split(',') if h.strip()])
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -17,18 +23,18 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    'django_filters',                 # necesarios para los filtros de DRF
     'rest_framework',
-    'rest_framework.authtoken',       # conserva soporte de tokens de DRF
-    'corsheaders',                    # librería CORS actualizada
-    'sistema_escolar_backend',
+    'rest_framework.authtoken',
+    'corsheaders',
+    'django_filters',
+    'app_escolar_backend',
 ]
 
 MIDDLEWARE = [
+    'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
-    'whitenoise.middleware.WhiteNoiseMiddleware',  # Sirve estáticos en Render
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
-    'corsheaders.middleware.CorsMiddleware',       # CORS antes de CommonMiddleware
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
@@ -36,26 +42,7 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
-# 3. CORS: mantiene tus puertos locales y lee los de producción desde Render
-CORS_ALLOWED_ORIGINS = [
-    'http://localhost:4200',
-    'http://localhost:49476',
-]
-extra_cors = os.getenv('CORS_ALLOWED_ORIGINS', '')
-if extra_cors:
-    CORS_ALLOWED_ORIGINS.extend([origin.strip() for origin in extra_cors.split(',') if origin.strip()])
-
-CORS_ALLOW_CREDENTIALS = True
-
-ROOT_URLCONF = 'sistema_escolar_backend.urls'
-
-MEDIA_URL = "/media/"
-MEDIA_ROOT = os.path.join(BASE_DIR, "media")
-
-# 4. Configuración de archivos estáticos para collectstatic en Render
-STATIC_URL = "/static/"
-STATIC_ROOT = os.path.join(BASE_DIR, "staticfiles")
-STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
+ROOT_URLCONF = 'app_escolar_backend.urls'
 
 TEMPLATES = [
     {
@@ -73,12 +60,13 @@ TEMPLATES = [
     },
 ]
 
-WSGI_APPLICATION = 'sistema_escolar_backend.wsgi.application'
+WSGI_APPLICATION = 'app_escolar_backend.wsgi.application'
 
-# 5. Base de datos: si existe DATABASE_URL (Render/Neon) usa PostgreSQL; si no, usa tu my.cnf local
+# Base de datos: Neon PostgreSQL en Render (DATABASE_URL) o SQLite/MySQL en local
 if os.getenv('DATABASE_URL'):
     DATABASES = {
         'default': dj_database_url.config(
+            default=os.getenv('DATABASE_URL'),
             conn_max_age=600,
             ssl_require=True
         )
@@ -86,11 +74,8 @@ if os.getenv('DATABASE_URL'):
 else:
     DATABASES = {
         'default': {
-            'ENGINE': 'django.db.backends.mysql',
-            'OPTIONS': {
-                'read_default_file': os.path.join(BASE_DIR, "my.cnf"),
-                'charset': 'utf8mb4',
-            }
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
         }
     }
 
@@ -102,18 +87,33 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 LANGUAGE_CODE = 'es-mx'
-TIME_ZONE = 'UTC'
+TIME_ZONE = 'America/Mexico_City'
 USE_I18N = True
 USE_TZ = True
+
+STATIC_URL = '/static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
+
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
+# Configuración CORS para Vercel y entorno local
+CORS_ALLOWED_ORIGINS = [
+    'http://localhost:4200',
+]
+extra_cors = os.getenv('CORS_ALLOWED_ORIGINS', '')
+if extra_cors:
+    CORS_ALLOWED_ORIGINS.extend([origin.strip() for origin in extra_cors.split(',') if origin.strip()])
+
+CORS_ALLOWED_ORIGIN_REGEXES = [
+    r"^https://.*\.vercel\.app$",
+]
+
+CORS_ALLOW_CREDENTIALS = True
+
 REST_FRAMEWORK = {
-    'COERCE_DECIMAL_TO_STRING': False,
-    'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
-    'PAGE_SIZE': 10,
-    # Bearer va primero: define WWW-Authenticate y hace que DRF responda 401 sin token o con token inválido
     'DEFAULT_AUTHENTICATION_CLASSES': (
-        'sistema_escolar_backend.models.BearerTokenAuthentication',
+        'rest_framework.authentication.TokenAuthentication',
         'rest_framework.authentication.SessionAuthentication',
     ),
     'DEFAULT_FILTER_BACKENDS': (
