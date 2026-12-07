@@ -1,7 +1,27 @@
-venv/ 
-.venv/ 
-_pycache_/ 
-*.pyc 
-.env 
-my.cnf 
-db.sqlite3
+# Entornos virtuales y Python
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Variables de entorno y credenciales (CRÍTICO)
+.env
+*.cnf
+my.cnf
+
+# Bases de datos locales y estáticos compilados
+*.sqlite3
+staticfiles/
+media/
+
+# Node / Frontend (por si hay archivos residuales)
+node_modules/
+dist/
+
+# IDEs y Sistema Operativo
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log
