@@ -1,6 +1,8 @@
 import random
 import string
 import base64
+from rest_framework.authentication import TokenAuthentication
+
 
 class Utils:
 
@@ -45,3 +47,7 @@ class Utils:
         logo_b64 = content_type+str(base64.b64encode(logo.read()).decode())
 
         return logo_b64
+
+
+class BearerTokenAuthentication(TokenAuthentication):
+    keyword = 'Bearer'
